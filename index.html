@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Girls Race</title>
+<style>
+/* sunny running track: sky, three lanes, three big tap buttons. single look */
+:root{--sky:#cdeeff;--ink:#26234a;--track:#d9694c;--line:#fff4e6;--c0:#8b5cf6;--c1:#0f9d8a;--c2:#e8467c;color-scheme:light}
+body{background:var(--sky);color:var(--ink);font-family:'Baloo 2',system-ui,sans-serif;font-weight:600}
+main{max-width:760px;margin:0 auto;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{margin:0 0 8px;text-align:center;font-size:32px;font-weight:800}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+label{font-size:13px;display:block;text-align:center}
+input{box-sizing:border-box;width:100%;font:inherit;font-size:16px;text-align:center;padding:6px;border-radius:12px;border:3px solid var(--c);background:#fff;color:var(--ink)}
+#stage{position:relative;margin:12px 0;border-radius:18px;overflow:hidden;background:var(--track)}
+.lane{position:relative;height:118px;border-bottom:3px dashed var(--line)}
+.lane:last-child{border:0}
+.lane::after{content:"";position:absolute;top:0;bottom:0;right:14px;width:14px;background:repeating-conic-gradient(#222 0 25%,#fff 0 50%) 0 0/14px 14px}
+.runner{position:absolute;bottom:2px;left:4px;width:74px;text-align:center;transition:left .12s}
+.runner svg{width:74px;height:104px;display:block}
+.tag{position:absolute;left:8px;top:4px;color:#fff;font-size:14px;z-index:1}
+button{font:inherit;border:0;border-radius:18px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:focus-visible{outline:4px solid var(--ink)}
+.tap{background:var(--c);color:#fff;min-height:96px;font-size:22px;font-weight:800;box-shadow:0 6px 0 rgba(0,0,0,.25);overflow-wrap:anywhere}
+.tap:active{transform:translateY(4px);box-shadow:none}
+.tap small{display:block;font-size:12px;opacity:.85}
+.go{display:block;margin:14px auto;padding:10px 36px;background:var(--ink);color:#fff;font-size:22px}
+#msg{position:absolute;inset:0;display:grid;place-items:center;font-size:80px;font-weight:800;color:#fff;text-shadow:0 4px 0 var(--ink);pointer-events:none;z-index:3}
+#win{position:absolute;inset:0;background:#2e2763;color:#fff;display:flex;flex-direction:column;justify-content:center;z-index:4;text-align:center}
+#win h2{margin:0;font-size:26px}
+.podium{display:grid;grid-template-columns:1fr 1.5fr 1fr;align-items:end}
+.podium svg{width:100%;height:190px}
+.podium .mid svg{height:250px}
+.mid svg>g{animation:dance .8s infinite ease-in-out;transform-origin:50px 130px}
+.mid .armL{animation:wl .4s infinite alternate;transform-origin:35px 72px}
+.mid .armR{animation:wr .4s infinite alternate;transform-origin:65px 72px}
+.sad svg>g{animation:sob .5s infinite alternate}
+.tear{animation:drop .8s infinite linear}
+.run .legL{animation:leg .25s infinite alternate;transform-origin:44px 108px}
+.run .legR{animation:leg .25s infinite alternate-reverse;transform-origin:56px 108px}
+@keyframes dance{0%,100%{transform:rotate(-9deg)}25%,75%{transform:translateY(-12px)}50%{transform:rotate(9deg)}}
+@keyframes wl{from{transform:rotate(95deg)}to{transform:rotate(150deg)}}
+@keyframes wr{from{transform:rotate(-95deg)}to{transform:rotate(-150deg)}}
+@keyframes sob{to{transform:translateY(3px)}}
+@keyframes drop{from{transform:translateY(0);opacity:1}to{transform:translateY(34px);opacity:0}}
+@keyframes leg{from{transform:rotate(-28deg)}to{transform:rotate(28deg)}}
+@media(prefers-reduced-motion:reduce){svg g,svg path,svg ellipse{animation-duration:3s!important}}
+
+[hidden]{display:none!important}
+body{margin:0}
+.card{background:#fff;border-radius:18px;padding:14px;margin:12px 0;text-align:center}
+.card input{--c:var(--ink);margin:6px 0}
+.big{display:block;width:100%;padding:12px;margin:8px 0;background:var(--ink);color:#fff;font-size:20px}
+.big:disabled{opacity:.45;cursor:default}
+#code{font-size:48px;font-weight:800;letter-spacing:8px}
+#tap{width:100%;min-height:170px;font-size:44px}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+</head><body><main>
+<h1>Girls Race</h1>
+<section class="card" id="home">
+ <label for="name">Your name</label><input id="name" maxlength="12">
+ <button class="big" id="create">Create a game</button>
+ <label for="join">Or type your friend's room code</label><input id="join" inputmode="numeric" maxlength="4">
+ <button class="big" id="joinBtn">Join game</button>
+</section>
+<section id="game" hidden>
+ <div class="card"><div>Room code</div><div id="code"></div>
+  <label for="rename">Your name</label><input id="rename" maxlength="12"></div>
+ <div id="stage"><div id="lanes"></div><div id="msg"></div><div id="win" hidden></div></div>
+ <button class="tap" id="tap">TAP!</button>
+ <button class="big" id="go" hidden></button>
+</section>
+<p id="status" role="status" style="text-align:center"></p>
+</main>
+<script>
+const P=[{c:'#8b5cf6',hijab:1,skin:'#f1c7a3'},{c:'#0f9d8a',hijab:1,skin:'#c98d63'},{c:'#e8467c',hijab:0,skin:'#e8b48c'}];
+function girl(p,mood){
+ const s=p.skin,c=p.c,h='#4a2a1c',sad=mood==='sad';
+ const arm=(cls,x,x2)=>`<g class="${cls}"><path d="M${x} 72L${x2} 98" stroke="#26234a" stroke-width="12" stroke-linecap="round"/><path d="M${x} 72L${x2} 98" stroke="${c}" stroke-width="9" stroke-linecap="round"/><circle cx="${x2}" cy="100" r="6" fill="${s}" stroke="#26234a"/></g>`;
+ const leg=(cls,x)=>`<g class="${cls}"><path d="M${x} 108V130" stroke="#34406b" stroke-width="9" stroke-linecap="round"/><ellipse cx="${x+2}" cy="133" rx="8" ry="4.5" fill="#fff" stroke="#26234a"/></g>`;
+ const back=p.hijab?`<path d="M50 9C20 9 21 42 25 61Q22 80 33 84H67Q78 80 75 61C79 42 80 9 50 9Z" fill="${c}" stroke="#26234a" stroke-width="2"/>`
+  :`<path d="M50 11C21 11 27 48 21 92Q33 100 40 86H60Q67 100 79 92C73 48 79 11 50 11Z" fill="${h}"/>`;
+ const front=p.hijab?`<path d="M31 62Q50 79 69 62L66 82Q50 90 34 82Z" fill="${c}"/><path d="M31 33Q50 15 69 33" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none"/>`
+  :`<path d="M30 40C30 14 70 14 70 40Q56 37 49 26Q43 37 30 40Z" fill="${h}"/><circle cx="66" cy="25" r="6" fill="#ffd43b"/>`;
+ const eyes=sad?`<path d="M37 41l10 4M63 41l-10 4" stroke="#26234a" stroke-width="3" stroke-linecap="round"/><path d="M42 60Q50 50 58 60Z" fill="#7a2338"/>`
+  :`<circle cx="42" cy="42" r="3.2" fill="#26234a"/><circle cx="58" cy="42" r="3.2" fill="#26234a"/><path d="M42 52Q50 62 58 52" stroke="#7a2338" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+ const tears=sad?[38,62].map((x,i)=>[0,.4].map(d=>`<path class="tear" style="animation-delay:${d+i*.2}s" d="M${x} 47q-5 8 0 10q5-2 0-10Z" fill="#4cc3ff"/>`).join('')).join(''):'';
+ return `<svg viewBox="0 0 100 140" aria-hidden="true"><g>${back}${leg('legL',43)}${leg('legR',55)}
+ <path d="M37 68H63L73 114Q50 122 27 114Z" fill="${c}" stroke="#26234a" stroke-width="2"/>
+ ${arm('armL',37,sad?46:24)}${arm('armR',63,sad?54:76)}
+ <ellipse cx="50" cy="43" rx="${p.hijab?19:20}" ry="22" fill="${s}"/>${front}
+ <circle cx="36" cy="50" r="4" fill="#ff7a8a" opacity=".5"/><circle cx="64" cy="50" r="4" fill="#ff7a8a" opacity=".5"/>${eyes}${tears}</g></svg>`;
+}
+
+const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
+const STEPS=35, ID='girlsrace-v1-';
+let peer,host=false,hostConn,me=0,code='',conns=[null,null,null];
+let S={names:[null,null,null],pos:[0,0,0],phase:'lobby',winner:null,round:0};
+let goAt=0,taps=0,timers=[],times={},seen=-1;
+const clean=v=>String(v||'').trim().slice(0,12);
+const myName=()=>clean($('name').value)||'Player';
+try{$('name').value=localStorage.getItem('raceName')||''}catch(e){}
+$('join').value=location.hash.slice(1,5);
+P.forEach((p,i)=>$('lanes').insertAdjacentHTML('beforeend',`<div class="lane"><span class="tag" id="t${i}"></span><div class="runner" id="r${i}">${girl(p)}</div></div>`));
+
+function busy(b){$('create').disabled=$('joinBtn').disabled=b}
+function fail(t){busy(false);if(peer)peer.destroy();peer=null;$('home').hidden=false;$('game').hidden=true;say(t)}
+function saveName(){try{localStorage.setItem('raceName',myName())}catch(e){}}
+function enter(){$('home').hidden=true;$('game').hidden=false;$('code').textContent=code;$('rename').value=myName();
+ $('tap').style.setProperty('--c',P[me].c);say('');render()}
+
+$('create').onclick=()=>{
+ if(!window.Peer)return say('Could not load. Check your internet and reload.');
+ saveName();busy(true);say('Creating…');host=true;me=0;
+ code=String(Math.floor(1000+Math.random()*9000));
+ peer=new Peer(ID+code);
+ peer.on('open',()=>{S.names=[myName(),null,null];enter()});
+ peer.on('connection',accept);
+ peer.on('error',e=>{if(!S.names[0])fail('Could not create the game. Try again.')});
+ peer.on('disconnected',()=>{if(peer&&!peer.destroyed)peer.reconnect()});
+};
+function accept(c){
+ c.on('open',()=>{
+  const i=[1,2].find(k=>!conns[k]);
+  if(!i||S.phase==='race'||S.phase==='count'){c.send({type:'full'});return}
+  conns[i]=c;S.names[i]=clean(c.metadata&&c.metadata.name)||'Player';
+  c.send({type:'you',i});
+  let last=Date.now();
+  const drop=()=>{if(conns[i]!==c)return;clearInterval(beat);conns[i]=null;S.names[i]=null;c.close();lobby();say('A player left. Waiting for 3 players.')};
+  const beat=setInterval(()=>{if(Date.now()-last>10000)drop()},2000);
+  c.on('data',m=>{last=Date.now();fromGuest(i,m)});
+  c.on('close',drop);
+  push();
+ });
+}
+function lobby(){timers.forEach(clearTimeout);S.phase='lobby';S.pos=[0,0,0];S.winner=null;push()}
+function push(){conns.forEach(c=>c&&c.open&&c.send({type:'state',S}));render()}
+function fromGuest(i,m){
+ if(m.type==='name'){S.names[i]=clean(m.name)||'Player';push()}
+ if(m.type==='pos'&&m.round===S.round&&(S.phase==='race'||S.phase==='count')){
+  S.pos[i]=Math.min(STEPS,Number(m.n)||0);
+  /* each phone times itself from its own GO, so a slow connection is not a disadvantage */
+  if(S.pos[i]>=STEPS&&times[i]===undefined){times[i]=Number(m.ms)||1e9;
+   if(Object.keys(times).length===1)timers.push(setTimeout(()=>{
+    S.winner=+Object.keys(times).sort((a,b)=>times[a]-times[b])[0];S.phase='done';push()},700))}
+  push();
+ }
+}
+$('joinBtn').onclick=()=>{
+ if(!window.Peer)return say('Could not load. Check your internet and reload.');
+ code=$('join').value.trim();
+ if(!/^\d{4}$/.test(code))return say('Type the 4 number room code.');
+ saveName();busy(true);say('Joining…');host=false;
+ peer=new Peer();
+ const slow=setTimeout(()=>{if($('game').hidden)fail('Could not connect. Put all phones on the same Wi-Fi and try again.')},15000);
+ peer.on('error',e=>{clearTimeout(slow);fail(e.type==='peer-unavailable'?'No game has that code.':'Connection problem. Try again.')});
+ peer.on('open',()=>{
+  hostConn=peer.connect(ID+code,{metadata:{name:myName()},reliable:true});
+  hostConn.on('data',m=>{
+   if(m.type==='full'){clearTimeout(slow);fail('That game is full or already racing.')}
+   if(m.type==='you'){clearTimeout(slow);me=m.i;enter();setInterval(()=>{if(hostConn.open)hostConn.send({type:'ping'})},2000)}
+   if(m.type==='state'){S=m.S;render()}
+  });
+  hostConn.on('close',()=>fail('The game creator left.'));
+ });
+};
+$('rename').oninput=()=>{
+ const n=clean($('rename').value)||'Player';$('name').value=n;saveName();
+ if(host){S.names[0]=n;push()}else hostConn.send({type:'name',name:n});
+};
+$('go').onclick=()=>{
+ if(S.phase==='done'){lobby();return}
+ if(conns[1]&&conns[2]){times={};S.round++;S.pos=[0,0,0];S.winner=null;S.phase='count';push()}
+};
+function countdown(){
+ taps=0;goAt=0;
+ ['3','2','1','GO!',''].forEach((t,k)=>timers.push(setTimeout(()=>{$('msg').textContent=t;if(k===3)goAt=performance.now()},k*800)));
+}
+function tap(){
+ if(!goAt||taps>=STEPS||(S.phase!=='count'&&S.phase!=='race'))return;
+ taps++;const m={type:'pos',n:taps,ms:performance.now()-goAt,round:S.round};
+ const r=$('r'+me);r.classList.add('run');clearTimeout(r.t);r.t=setTimeout(()=>r.classList.remove('run'),300);
+ place(me,taps);
+ if(host){if(S.phase==='count')S.phase='race';fromGuest(0,m)}else hostConn.send(m);
+}
+$('tap').addEventListener('pointerdown',e=>{e.preventDefault();tap()});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='INPUT'){e.preventDefault();tap()}});
+const place=(i,n)=>$('r'+i).style.left=`calc(4px + (100% - 90px) * ${n/STEPS})`;
+function render(){
+ if(S.phase==='count'&&seen!==S.round){seen=S.round;document.activeElement.blur();countdown()}
+ const names=S.names,n=names.filter(Boolean).length;
+ [0,1,2].forEach(i=>{
+  $('t'+i).textContent=names[i]?names[i]+(i===me?' (you)':''):'Waiting…';
+  $('r'+i).style.opacity=names[i]?1:.3;
+  place(i,i===me&&S.phase!=='lobby'?Math.max(taps,S.pos[i]):S.pos[i]);
+ });
+ if(S.phase==='lobby'){$('msg').textContent='';goAt=0;taps=0}
+ $('rename').disabled=S.phase==='count'||S.phase==='race';
+ $('go').hidden=!host||!(S.phase==='lobby'||S.phase==='done');
+ $('go').textContent=S.phase==='done'?'Race again':n<3?`Waiting for players (${n}/3)`:'Start race';
+ $('go').disabled=S.phase==='lobby'&&n<3;
+ if(S.phase==='done'){
+  if($('win').hidden){const w=S.winner,[a,b]=[0,1,2].filter(i=>i!==w);
+   const box=(i,cls,mood)=>`<div class="${cls}">${girl(P[i],mood)}<div id="f${i}"></div></div>`;
+   $('win').innerHTML=`<h2 id="wt"></h2><div class="podium">${box(a,'sad','sad')}${box(w,'mid')}${box(b,'sad','sad')}</div>`;
+   $('wt').textContent=names[w]+' wins! 🎉';[a,w,b].forEach(i=>$('f'+i).textContent=names[i]);
+   $('msg').textContent='';$('win').hidden=false}
+ }else $('win').hidden=true;
+}
+</script></body></html>
