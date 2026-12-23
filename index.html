@@ -69,6 +69,7 @@ body{margin:0}
 #gas{touch-action:none;background:var(--c);color:#fff}
 #gas{font-size:28px}.food{min-height:66px}h1{font-size:26px}
 .tile{font-size:34px;min-height:76px}.picked{background:#ffd43b}.foods.two{grid-template-columns:repeat(2,minmax(0,1fr))}#sum{font-size:42px;font-weight:800;margin-bottom:8px;direction:ltr}
+.things{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.things .food{min-height:50px;font-size:26px;padding:0}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 </head><body><main>
@@ -115,10 +116,14 @@ const SEQ={
  cook:{title:'Cook steak & alfredo pasta 🥩🍝',steps:[['🧂','Salt steak'],['🥩','Steak in pan'],['🔄','Flip steak'],['💧','Boil water'],['🍝','Add pasta'],['🥛','Add cream'],['🧀','Parmesan'],['🥄','Stir',3]],extra:[['🍫','Chocolate'],['🍓','Strawberry']]},
  brush:{title:'Brush your teeth 🪥',steps:[['🧴','Toothpaste'],['🪥','Brush',8],['🚰','Rinse']],extra:[['🧼','Soap']]},
  pray:{title:'Pray 🤲',steps:[['💧','Make wudu'],['🧕','Prayer clothes'],['🕌','Prayer mat'],['🤲','Pray']],extra:[]},
+ shower:{title:'Take a shower 🚿',steps:[['🧺','Get towel'],['🚿','Water on'],['🧴','Shampoo',3],['🧼','Soap',3],['💦','Rinse off'],['👚','Get dressed']],extra:[['🍕','Pizza']]},
  bed:{title:'Go to bed 🌙',steps:[['👚','Pajamas'],['💡','Light off'],['🛏️','Get in bed'],['😴','Close eyes']],extra:[['📺','TV']]}
 };
 const size=k=>SEQ[k].steps.reduce((n,s)=>n+(s[2]||1),0);
-const TASKS=[['run',20,'running'],['cook',size('cook'),'cooking'],['drive',20,'driving'],['puzzle',5,'puzzle'],['math',6,'math'],['brush',size('brush'),'brushing'],['pray',size('pray'),'praying'],['bed',size('bed'),'bedtime']];
+const TASKS=[['run',20,'running'],['cook',size('cook'),'cooking'],['drive',20,'driving'],['puzzle',5,'puzzle'],['math',6,'math'],['brush',size('brush'),'brushing'],['pray',size('pray'),'praying'],['bed',size('bed'),'bedtime'],['search',1,'searching'],['shower',size('shower'),'shower']];
+const THINGS={key:'🔑',ring:'💍',book:'📕',phone:'📱',glasses:'👓',watch:'⌚',bag:'👜',shoe:'👟',pen:'🖊️',apple:'🍎',banana:'🍌',ball:'⚽',cat:'🐱',flower:'🌸',star:'⭐',balloon:'🎈',scissors:'✂️',umbrella:'☂️',crown:'👑',gift:'🎁',candle:'🕯️',spoon:'🥄',cup:'☕',clock:'⏰'};
+/* same thing to find on every phone */
+const target=()=>Object.keys(THINGS)[(Number(code)+S.round*7)%Object.keys(THINGS).length];
 const STEPS=TASKS.reduce((n,x)=>n+x[1],0);
 const startOf=k=>{let n=0;for(const x of TASKS){if(x[0]===k)return n;n+=x[1]}};
 const stage=p=>{let n=0;for(const x of TASKS){n+=x[1];if(p<n)return x[0]}return 'end'};
@@ -244,7 +249,7 @@ function task(){
  const k=goAt?stage(taps):'wait',box=$('task');
  if(k!==shown){
   shown=k;stopGas();
-  if(k==='wait')box.innerHTML='<h2>8 tasks</h2><p>Run · Cook · Drive · Puzzle · Math · Teeth · Pray · Bed<br>Finish them all first to win!</p>';
+  if(k==='wait')box.innerHTML='<h2>10 tasks</h2><p>Run · Cook · Drive · Puzzle · Math · Teeth · Pray · Bed · Search · Shower<br>Finish them all first to win!</p>';
   if(k==='run'){box.innerHTML=head(k,'Race 🏃‍♀️')+'<button class="tap" id="tap">TAP!</button>';
    $('tap').style.setProperty('--c',P[me].c);$('tap').onpointerdown=e=>{e.preventDefault();advance()}}
   if(SEQ[k]){const q=SEQ[k];box.innerHTML=head(k,q.title)+'<div class="foods" id="foods"></div>';
@@ -262,7 +267,13 @@ function task(){
    $('how').textContent='Put 1 to 6 in order. Tap two tiles to swap them.';
    do{tiles=shuffle([1,2,3,4,5,6])}while(tiles.filter((v,i)=>v===i+1).length>1);picked=-1;puzzle()}
   if(k==='math'){box.innerHTML=head(k,'Math ✖️')+'<div id="sum"></div><div class="foods two" id="answers"></div>';question()}
-  if(k==='end')box.innerHTML='<h2>All done! Good night 🌙</h2>';
+  if(k==='search'){box.innerHTML=head(k,'Find it 🔍')+'<div class="things" id="things"></div>';
+   const want=target();$('how').innerHTML=`Find the <b>${want.toUpperCase()}</b>!`;let locked=0;
+   shuffle(Object.keys(THINGS)).forEach(n=>button($('things'),'food',THINGS[n],el=>{
+    if(!live()||stage(taps)!=='search'||Date.now()<locked)return;
+    if(n===want)advance();else{wrong(el);locked=Date.now()+1000}
+   }).setAttribute('aria-label',n))}
+  if(k==='end')box.innerHTML='<h2>All done! 🏁</h2>';
  }
  if(k==='run')$('how').textContent=`Tap fast! ${TASKS[0][1]-taps} steps left`;
  if(SEQ[k]){const [s,left]=need(k);$('how').textContent=`Now: ${s[1]}`+(left>1?` (${left} more taps)`:'')}
