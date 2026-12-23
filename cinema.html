@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Girls Day Out</title>
+<style>
+body{margin:0;background:#1d1840;color:#fff;font:600 16px system-ui,sans-serif;text-align:center}
+main{max-width:520px;margin:0 auto;padding:10px 16px}
+h1{margin:4px 0 8px;font-size:26px}
+[hidden]{display:none!important}
+input,button{font:inherit;border-radius:14px;border:0;padding:12px;box-sizing:border-box}
+input{width:100%;text-align:center;margin:6px 0;color:#1d1840}
+button{cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.big{width:100%;margin:6px 0;background:#ffd43b;color:#1d1840;font-size:20px;font-weight:800;min-height:58px}
+.big:disabled{opacity:.45}
+#stage{position:relative;height:420px;border-radius:18px;overflow:hidden;background:#cdeeff;color:#1d1840;touch-action:manipulation}
+.who{position:absolute;width:64px;margin:-84px 0 0 -32px;transition:left .9s linear,top .9s linear;z-index:3;pointer-events:none}
+.who svg{width:64px;height:90px;display:block}
+.who b{display:block;font-size:12px;background:#fff;border-radius:8px}
+.walk .legL{animation:leg .25s infinite alternate;transform-origin:44px 108px}
+.walk .legR{animation:leg .25s infinite alternate-reverse;transform-origin:56px 108px}
+@keyframes leg{from{transform:rotate(-28deg)}to{transform:rotate(28deg)}}
+.tear{animation:none}
+.thing{position:absolute;transform:translate(-50%,-50%);font-size:44px;text-align:center;line-height:1.1;pointer-events:none;white-space:nowrap}
+.spot{position:absolute;width:84px;height:40px;margin:-20px 0 0 -42px;border:4px dashed var(--c);border-radius:50%;pointer-events:none}
+.spot.mine{animation:pulse .7s infinite alternate;background:#fff9}
+@keyframes pulse{to{transform:scale(1.2)}}
+.door{position:absolute;width:88px;height:150px;margin:-120px 0 0 -44px;border:5px solid #fff;border-radius:10px 10px 0 0;background:var(--c);z-index:4;font-size:34px;line-height:150px;pointer-events:none}
+.screen{position:absolute;left:8%;right:8%;top:14px;height:120px;background:#000;border:6px solid #555;border-radius:8px;color:#fff;font-size:54px;line-height:108px;overflow:hidden}
+.screen span{display:inline-block;animation:film 3s linear infinite}
+@keyframes film{from{transform:translateX(220px)}to{transform:translateX(-220px)}}
+#road{position:absolute;left:0;right:0;bottom:0;height:120px;background:#555}
+#road::after{content:"";position:absolute;left:0;right:0;top:56px;height:8px;background:repeating-linear-gradient(90deg,#fff 0 40px,#0000 40px 80px)}
+.driving #road::after{animation:road .4s linear infinite}
+@keyframes road{to{background-position:-80px 0}}
+#car{position:absolute;left:50%;bottom:70px;width:320px;margin-left:-160px;z-index:2}
+.body{background:#ffd43b;border:4px solid #1d1840;border-radius:30px 40px 16px 16px;display:flex;justify-content:space-around;padding:8px}
+.seat{width:80px;height:92px;overflow:hidden;background:#bfe3ff;border-radius:14px}
+.seat svg{width:80px;height:112px}
+.seatname{font-size:12px}
+.wheel{position:absolute;bottom:-44px;width:54px;height:54px;background:#222;border:8px solid #999;border-radius:50%;box-sizing:border-box}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#code{font-size:30px;letter-spacing:6px;font-weight:800}
+@media(prefers-reduced-motion:reduce){*{animation-duration:4s!important}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+</head><body><main>
+<h1>Girls Day Out 🎬</h1>
+<section id="home">
+ <label for="name">Your name</label><input id="name" maxlength="12">
+ <button class="big" id="create">Create a game (you drive 🚗)</button>
+ <label for="join">Or type your friend's room code</label><input id="join" inputmode="numeric" maxlength="4">
+ <button class="big" id="joinBtn">Join game</button>
+</section>
+<section id="game" hidden>
+ <div>Room code <span id="code"></span></div>
+ <p id="how"></p>
+ <div id="stage"></div>
+ <div id="actions"></div>
+</section>
+<p id="status" role="status"></p>
+</main>
+<script>
+const P=[{c:'#8b5cf6',hijab:1,skin:'#f1c7a3'},{c:'#0f9d8a',hijab:1,skin:'#c98d63'},{c:'#e8467c',hijab:0,skin:'#e8b48c'}];
+function girl(p,mood){
+ const s=p.skin,c=p.c,h='#4a2a1c',sad=mood==='sad';
+ const arm=(cls,x,x2)=>`<g class="${cls}"><path d="M${x} 72L${x2} 98" stroke="#26234a" stroke-width="12" stroke-linecap="round"/><path d="M${x} 72L${x2} 98" stroke="${c}" stroke-width="9" stroke-linecap="round"/><circle cx="${x2}" cy="100" r="6" fill="${s}" stroke="#26234a"/></g>`;
+ const leg=(cls,x)=>`<g class="${cls}"><path d="M${x} 108V130" stroke="#34406b" stroke-width="9" stroke-linecap="round"/><ellipse cx="${x+2}" cy="133" rx="8" ry="4.5" fill="#fff" stroke="#26234a"/></g>`;
+ const back=p.hijab?`<path d="M50 9C20 9 21 42 25 61Q22 80 33 84H67Q78 80 75 61C79 42 80 9 50 9Z" fill="${c}" stroke="#26234a" stroke-width="2"/>`
+  :`<path d="M50 11C21 11 27 48 21 92Q33 100 40 86H60Q67 100 79 92C73 48 79 11 50 11Z" fill="${h}"/>`;
+ const front=p.hijab?`<path d="M31 62Q50 79 69 62L66 82Q50 90 34 82Z" fill="${c}"/><path d="M31 33Q50 15 69 33" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none"/>`
+  :`<path d="M30 40C30 14 70 14 70 40Q56 37 49 26Q43 37 30 40Z" fill="${h}"/><circle cx="66" cy="25" r="6" fill="#ffd43b"/>`;
+ const eyes=sad?`<path d="M37 41l10 4M63 41l-10 4" stroke="#26234a" stroke-width="3" stroke-linecap="round"/><path d="M42 60Q50 50 58 60Z" fill="#7a2338"/>`
+  :`<circle cx="42" cy="42" r="3.2" fill="#26234a"/><circle cx="58" cy="42" r="3.2" fill="#26234a"/><path d="M42 52Q50 62 58 52" stroke="#7a2338" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+ const tears=sad?[38,62].map((x,i)=>[0,.4].map(d=>`<path class="tear" style="animation-delay:${d+i*.2}s" d="M${x} 47q-5 8 0 10q5-2 0-10Z" fill="#4cc3ff"/>`).join('')).join(''):'';
+ return `<svg viewBox="0 0 100 140" aria-hidden="true"><g>${back}${leg('legL',43)}${leg('legR',55)}
+ <path d="M37 68H63L73 114Q50 122 27 114Z" fill="${c}" stroke="#26234a" stroke-width="2"/>
+ ${arm('armL',37,sad?46:24)}${arm('armR',63,sad?54:76)}
+ <ellipse cx="50" cy="43" rx="${p.hijab?19:20}" ry="22" fill="${s}"/>${front}
+ <circle cx="36" cy="50" r="4" fill="#ff7a8a" opacity=".5"/><circle cx="64" cy="50" r="4" fill="#ff7a8a" opacity=".5"/>${eyes}${tears}</g></svg>`;
+}
+
+
+const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
+const ID='girlsday-v1-';
+/* spots are [x%, y%] for players 0,1,2 */
+const SCENES=[
+ {id:'lobby',title:'Waiting for all three girls'},
+ {id:'car',title:'1. Drive to the cinema 🚗'},
+ {id:'tickets',title:'2. Buy your ticket 🎟️',bg:'#ffe3b0',spots:[[18,48],[50,48],[82,48]],things:[[50,14,'🎬 CINEMA',30],[18,32,'🎟️'],[50,32,'🎟️'],[82,32,'🎟️']],acts:[['Buy my ticket 🎟️',1]]},
+ {id:'movie',title:'3. Find your seat 🍿',bg:'#3b2350',spots:[[18,66],[50,66],[82,66]],things:[[18,70,'💺'],[50,70,'💺'],[82,70,'💺'],[34,90,'🍿'],[66,90,'🥤']],acts:[['Show ticket and sit 🍿',1]],wait:7000},
+ {id:'dinner',title:'4. Steak and alfredo 🥩🍝',bg:'#ffd9d0',spots:[[18,50],[50,50],[82,50]],things:[[18,62,'🥩🍝',30],[50,62,'🥩🍝',30],[82,62,'🥩🍝',30],[50,12,'🍽️']],acts:[['Eat a bite 😋',6]]},
+ {id:'shower',title:'5. Shower, each in her own stall 🚿',bg:'#c6f1ff',spots:[[18,62],[50,62],[82,62]],things:[[18,16,'🚿'],[50,16,'🚿'],[82,16,'🚿']],acts:[['Shampoo 🧴',3],['Soap 🧼',3],['Rinse 💦',2],['Get dressed 👚',1]]},
+ {id:'study',title:'6. Study time 📚',bg:'#e4f5d5',spots:[[18,48],[50,48],[82,48]],things:[[18,61,'📚'],[50,61,'📚'],[82,61,'📚'],[50,12,'✏️']],math:3},
+ {id:'sleep',title:'7. Go to sleep 🌙',bg:'#2b2a63',spots:[[18,62],[50,62],[82,62]],things:[[50,12,'🌙'],[18,68,'🛏️'],[50,68,'🛏️'],[82,68,'🛏️']],acts:[['Turn off my light 💡',1]]},
+ {id:'end',title:'Good night, girls! 😴',bg:'#14123a'}
+];
+const START=[[30,90],[50,95],[70,90]];
+let peer,host=false,hostConn,me=0,code='',conns=[null,null,null];
+let S={scene:0,names:[null,null,null],at:START.map(a=>a.slice()),done:[0,0,0],busy:[0,0,0],km:0,belt:[0,0,0],run:0};
+let drawn='',step=0,count=0,arrived=false,finished=false,arriveT,gasT,nextT;
+const clean=v=>String(v||'').trim().slice(0,12), myName=()=>clean($('name').value)||'Rowan';
+try{$('name').value=localStorage.getItem('dayName')||''}catch(e){}
+const saveName=()=>{try{localStorage.setItem('dayName',myName())}catch(e){}};
+const busy=b=>$('create').disabled=$('joinBtn').disabled=b;
+function fail(t){busy(false);if(peer)peer.destroy();peer=null;$('home').hidden=false;$('game').hidden=true;say(t)}
+function enter(){$('home').hidden=true;$('game').hidden=false;$('code').textContent=code;say('');render()}
+$('create').onclick=()=>{
+ if(!window.Peer)return say('Could not load. Check your internet and reload.');
+ saveName();busy(true);say('Creating…');host=true;me=0;code=String(Math.floor(1000+Math.random()*9000));
+ peer=new Peer(ID+code);
+ peer.on('open',()=>{S.names=[myName(),null,null];enter()});
+ peer.on('connection',accept);
+ peer.on('error',()=>{if(!S.names[0])fail('Could not create the game. Try again.')});
+ peer.on('disconnected',()=>{if(peer&&!peer.destroyed)peer.reconnect()});
+};
+function accept(c){
+ c.on('open',()=>{
+  const i=[1,2].find(k=>!conns[k]);
+  if(!i||S.scene){c.send({type:'full'});return}
+  conns[i]=c;S.names[i]=clean(c.metadata&&c.metadata.name)||'Player';c.send({type:'you',i});
+  let last=Date.now();
+  const drop=()=>{if(conns[i]!==c)return;clearInterval(beat);conns[i]=null;S.names[i]=null;c.close();go(0);say('A player left. Waiting for 3 players.')};
+  const beat=setInterval(()=>{if(Date.now()-last>15000)drop()},2000);
+  c.on('data',m=>{last=Date.now();handle(i,m)});c.on('close',drop);push();
+ });
+}
+function push(){conns.forEach(c=>c&&c.open&&c.send({type:'state',S}));render()}
+function go(n){clearTimeout(nextT);nextT=0;S.scene=n;S.run++;S.at=START.map(a=>a.slice());S.done=[0,0,0];S.busy=[0,0,0];S.belt=[0,0,0];S.km=0;push()}
+const num=(v,max)=>Math.max(0,Math.min(max,Number(v)||0));
+/* the creator's phone keeps the one true state */
+function handle(i,m){
+ if(m.type==='ping'||(m.run!==undefined&&m.run!==S.run))return;
+ if(m.type==='at')S.at[i]=[num(m.x,100),num(m.y,100)];
+ if(m.type==='busy')S.busy[i]=1;
+ if(m.type==='belt')S.belt[i]=1;
+ if(m.type==='km'&&i===0){S.km=num(m.km,20);if(S.km>=20)S.done=[1,1,1]}
+ if(m.type==='done')S.done[i]=1;
+ if(S.scene>0&&S.scene<SCENES.length-1&&S.done.every(Boolean)&&!nextT)nextT=setTimeout(()=>go(S.scene+1),SCENES[S.scene].wait||1800);
+ push();
+}
+const send=m=>{m.run=S.run;host?handle(me,m):hostConn.send(m)};
+$('joinBtn').onclick=()=>{
+ if(!window.Peer)return say('Could not load. Check your internet and reload.');
+ code=$('join').value.trim();if(!/^\d{4}$/.test(code))return say('Type the 4 number room code.');
+ saveName();busy(true);say('Joining…');host=false;peer=new Peer();
+ const slow=setTimeout(()=>{if($('game').hidden)fail('Could not connect. Put all phones on the same Wi-Fi and try again.')},15000);
+ peer.on('error',e=>{clearTimeout(slow);fail(e.type==='peer-unavailable'?'No game has that code.':'Connection problem. Try again.')});
+ peer.on('open',()=>{
+  hostConn=peer.connect(ID+code,{metadata:{name:clean($('name').value)||'Player'},reliable:true});
+  hostConn.on('data',m=>{
+   if(m.type==='full'){clearTimeout(slow);fail('That game is full or already started.')}
+   if(m.type==='you'){clearTimeout(slow);me=m.i;enter();setInterval(()=>{if(hostConn.open)hostConn.send({type:'ping'})},2000)}
+   if(m.type==='state'){S=m.S;render()}
+  });
+  hostConn.on('close',()=>fail('The game creator left.'));
+ });
+};
+function btn(label,fn,parent){const b=document.createElement('button');b.className='big';b.textContent=label;b.onclick=()=>fn(b);(parent||$('actions')).append(b);return b}
+function add(cls,x,y,text){const d=document.createElement('div');d.className=cls;d.style.left=x+'%';d.style.top=y+'%';d.textContent=text||'';$('stage').append(d);return d}
+function walk(x,y){
+ const s=SCENES[S.scene];if(!s.spots||S.busy[me])return;
+ S.at[me]=[x,y];send({type:'at',x,y});
+ arrived=false;clearTimeout(arriveT);$('actions').innerHTML='';
+ const [tx,ty]=s.spots[me];
+ if(Math.hypot(x-tx,y-ty)<13)arriveT=setTimeout(()=>{arrived=true;actions()},900);
+}
+function actions(){
+ const s=SCENES[S.scene],box=$('actions');box.innerHTML='';
+ if(S.done[me]||finished){box.textContent='Done! Waiting for the others…';return}
+ if(!arrived)return;
+ if(s.math){const a=2+Math.floor(Math.random()*4),b=2+Math.floor(Math.random()*8),r=a*b;
+  box.innerHTML=`<p dir="ltr">${a} × ${b} = ?</p><div class="options"></div>`;
+  [r,r+a,r-a,r+1].sort(()=>Math.random()-.5).forEach(v=>btn(v,el=>{
+   if(v!==r){el.disabled=true;return}
+   if(++count>=s.math){finished=true;send({type:'done'});actions()}else actions()},box.lastChild));return}
+ const [label,times]=s.acts[step];
+ btn(times>1?`${label} (${times-count})`:label,()=>{
+  if(s.id==='shower'&&!S.busy[me])send({type:'busy'});
+  if(++count>=times){count=0;step++}
+  if(step>=s.acts.length){finished=true;send({type:'done'})}actions();
+ });
+}
+function stopGas(){clearInterval(gasT);gasT=0;$('stage').classList.remove('driving')}
+function carScreen(){
+ const box=$('actions');
+ if(me===0){const g=btn('HOLD to drive 🚗',()=>{});g.id='gas';g.style.touchAction='none';
+  g.onpointerdown=e=>{e.preventDefault();if(gasT||!(S.belt[1]&&S.belt[2]))return;g.setPointerCapture(e.pointerId);$('stage').classList.add('driving');gasT=setInterval(()=>{if(S.km<20)send({type:'km',km:S.km+1})},200)};
+  g.onpointerup=g.onpointercancel=g.onlostpointercapture=stopGas;g.oncontextmenu=e=>e.preventDefault()}
+ else btn('Fasten my seat belt',el=>{send({type:'belt'});el.disabled=true;el.textContent='Belt on ✅'});
+}
+function render(){
+ const s=SCENES[S.scene],st=$('stage'),key=S.run+':'+s.id;
+ if(drawn!==key){
+  drawn=key;step=0;count=0;arrived=false;finished=false;clearTimeout(arriveT);stopGas();
+  st.innerHTML='';$('actions').innerHTML='';st.className='';st.style.background=s.bg||'#cdeeff';
+  if(s.id==='car'){
+   st.innerHTML='<div class="thing" style="left:80%;top:14%">☀️</div><div class="thing" id="km" style="left:30%;top:14%;font-size:22px"></div><div id="road"></div><div id="car"><div class="body">'+[1,2,0].map(i=>`<div><div class="seat">${girl(P[i])}</div><div class="seatname" id="sn${i}"></div></div>`).join('')+'</div><div class="wheel" style="left:30px"></div><div class="wheel" style="right:30px"></div></div>';
+   carScreen();
+  }else{
+   (s.things||[]).forEach(([x,y,t,size])=>{const d=add('thing',x,y,t);if(size)d.style.fontSize=size+'px'});
+   if(s.id==='movie')st.insertAdjacentHTML('beforeend','<div class="screen" id="screen">🎬</div>');
+   (s.spots||[]).forEach(([x,y],i)=>add('spot'+(i===me?' mine':''),x,y).style.setProperty('--c',P[i].c));
+   P.forEach((p,i)=>{const w=add('who',S.at[i][0],S.at[i][1]);w.id='w'+i;w.innerHTML=girl(p)+'<b></b>';w.hidden=!S.names[i]});
+   if(s.id==='lobby'&&host)btn('',()=>{if(conns[1]&&conns[2])go(1)}).id='start';
+   if(s.id==='end'){add('thing',50,30,'😴 💤 🌙');if(host)btn('Play again 🔁',()=>go(0))}
+  }
+ }
+ const n=S.names.filter(Boolean).length;
+ $('how').textContent=s.title+(s.spots?' · Tap your flashing circle to walk there':'');
+ [0,1,2].forEach(i=>{
+  const w=$('w'+i);
+  if(w){w.hidden=!S.names[i];w.lastChild.textContent=(S.names[i]||'')+(S.done[i]?' ✅':'');
+   const [x,y]=S.at[i];if(w.style.left!==x+'%'||w.style.top!==y+'%'){w.style.left=x+'%';w.style.top=y+'%';w.classList.add('walk');clearTimeout(w.t);w.t=setTimeout(()=>w.classList.remove('walk'),900)}}
+  if($('sn'+i))$('sn'+i).textContent=(S.names[i]||'')+(i===0?' 🚗':S.belt[i]?' ✅':'');
+  if(s.id==='shower'&&S.busy[i]&&!$('door'+i)){const d=add('door',s.spots[i][0],s.spots[i][1],'🫧');d.id='door'+i;d.style.setProperty('--c',P[i].c)}
+  if(S.done[i]&&$('door'+i))$('door'+i).remove();
+ });
+ if($('start')){$('start').disabled=n<3;$('start').textContent=n<3?`Waiting for players (${n}/3)`:'Everyone in the car! 🚗'}
+ if(s.id==='car'){
+  $('km').textContent=S.km>=20?'We arrived! 🎬':`To the cinema: ${S.km*5}%`;
+  if($('gas')&&!gasT)$('gas').textContent=S.belt[1]&&S.belt[2]?'HOLD to drive 🚗':'Wait for seat belts…';
+  if(S.km>=20)stopGas();
+ }
+ if(s.id==='movie'&&S.done.every(Boolean))$('screen').innerHTML='<span>🐱🎈🚀🌈</span>';
+ if(S.done[me]&&s.spots)actions();
+}
+$('stage').addEventListener('pointerdown',e=>{const r=$('stage').getBoundingClientRect();walk((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100)});
+</script></body></html>
